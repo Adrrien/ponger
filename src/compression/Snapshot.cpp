@@ -73,18 +73,29 @@ std::vector<uint8_t> encodeNaive(const std::vector<EntityState>& entities)
     return bytes;
 }
 
-std::vector<EntityState> decodeNaive(const std::vector<uint8_t>& bytes)
+bool decodeNaive(const std::vector<uint8_t>& bytes, std::vector<EntityState>& entities)
 {
+    if (bytes.size() < 4)
+        return false;
+
     uint32_t count;
     std::memcpy(&count, bytes.data(), 4);
-    std::vector<EntityState> entities(count);
+    if (bytes.size() != 4 + 16 * static_cast<size_t>(count))
+        return false;
+
+    entities.assign(count, EntityState{});
     for (uint32_t i = 0; i < count; i++)
     {
         uint32_t id;
         std::memcpy(&id, &bytes[4 + 16 * i], 4);
-        std::memcpy(&entities[id], &bytes[8 + 16 * i], 12);
+        if (id != i)
+            return false;
+
+        std::memcpy(&entities[i], &bytes[8 + 16 * i], 12);
+        if (!std::isfinite(entities[i].x) || !std::isfinite(entities[i].y) || !std::isfinite(entities[i].angle))
+            return false;
     }
-    return entities;
+    return true;
 }
 
 std::vector<uint8_t> encodeSnapshot(int seq, const View& current, bool delta,
@@ -127,24 +138,30 @@ std::vector<uint8_t> encodeSnapshot(int seq, const View& current, bool delta,
     return writer.data();
 }
 
-View decodeSnapshot(const std::vector<uint8_t>& bytes, size_t entityCount,
-                    const std::map<int, View>& received, int& seq)
+bool decodeSnapshot(const std::vector<uint8_t>& bytes, size_t entityCount,
+                    const std::map<int, View>& received, int& seq, View& view)
 {
     BitReader reader(bytes);
     seq = reader.read(SEQ_BITS);
     bool delta = reader.read(1);
 
-    View view(entityCount);
+    view.assign(entityCount, QuantizedState{});
     if (!delta)
     {
         for (QuantizedState& state : view)
             state = readFull(reader);
-        return view;
+        return true;
     }
 
     int baselineSeq = reader.read(SEQ_BITS);
     if (baselineSeq != NO_BASELINE)
-        view = received.at(baselineSeq);
+    {
+        // The baseline must be a snapshot we really have. Otherwise the packet is unusable.
+        auto found = received.find(baselineSeq);
+        if (found == received.end() || found->second.size() != entityCount)
+            return false;
+        view = found->second;
+    }
 
     for (QuantizedState& state : view)
     {
@@ -152,12 +169,16 @@ View decodeSnapshot(const std::vector<uint8_t>& bytes, size_t entityCount,
             continue;
         if (reader.read(1))
         {
-            state.x += static_cast<int>(reader.read(DELTA_BITS)) - DELTA_OFFSET;
-            state.y += static_cast<int>(reader.read(DELTA_BITS)) - DELTA_OFFSET;
+            int x = static_cast<int>(state.x) + static_cast<int>(reader.read(DELTA_BITS)) - DELTA_OFFSET;
+            int y = static_cast<int>(state.y) + static_cast<int>(reader.read(DELTA_BITS)) - DELTA_OFFSET;
+            if (x < 0 || x >= (1 << X_BITS) || y < 0 || y >= (1 << Y_BITS))
+                return false;
+            state.x = x;
+            state.y = y;
             state.angle = reader.read(ANGLE_BITS);
         }
         else
             state = readFull(reader);
     }
-    return view;
+    return true;
 }

@@ -1,4 +1,5 @@
 #include "compression/Benchmark.hpp"
+#include "compression/Checksum.hpp"
 #include "compression/Huffman.hpp"
 #include "compression/Snapshot.hpp"
 #include <algorithm>
@@ -92,6 +93,7 @@ struct Result
 {
     double kbpsPerClient, encodeUs, decodeUs, meanError, maxError;
     int desyncs;
+    int rejected;  // packets refused by the checksum or by the decoder
 };
 
 // Server state for one client (what was sent) and the client's own state (what was received).
@@ -107,11 +109,14 @@ double microseconds(std::chrono::steady_clock::time_point start)
     return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
 }
 
-Result run(Method method, int entityCount, int hz, float lossRate)
+// corrupt: fraction of received packets where one random bit is flipped.
+// checksum: if true, the server adds a CRC-32 and the client drops packets that fail it.
+Result run(Method method, int entityCount, int hz, float lossRate, float corruptRate, bool checksum)
 {
     World world(entityCount);
     std::mt19937 rng(7);
     std::uniform_real_distribution<float> chance(0.0f, 1.0f);
+    std::mt19937 corruptRng(99);
     const int sendEvery = TICK_RATE / hz;
     const bool delta = method >= DELTA;
     std::optional<Huffman> huffman;
@@ -120,7 +125,7 @@ Result run(Method method, int entityCount, int hz, float lossRate)
 
     std::vector<Client> clients(CLIENTS);
     size_t totalBytes = 0;
-    int sentPackets = 0, receivedPackets = 0, desyncs = 0;
+    int sentPackets = 0, receivedPackets = 0, desyncs = 0, rejected = 0;
     double encodeTime = 0, decodeTime = 0, errorSum = 0, maxError = 0;
     long errorCount = 0;
 
@@ -155,6 +160,8 @@ Result run(Method method, int entityCount, int hz, float lossRate)
                 : encodeSnapshot(seq, current, delta, client.lastAck, baseline, relevant);
             if (huffman)
                 packet = huffman->encode(packet);
+            if (checksum)
+                appendChecksum(packet);
             encodeTime += microseconds(start);
             totalBytes += packet.size();
             sentPackets++;
@@ -165,17 +172,49 @@ Result run(Method method, int entityCount, int hz, float lossRate)
             if (chance(rng) < lossRate)
                 continue;
 
+            // --- Network: simulated corruption (one bit flipped) ---
+            if (corruptRate > 0 && !packet.empty())
+            {
+                std::uniform_real_distribution<float> corruptChance(0.0f, 1.0f);
+                if (corruptChance(corruptRng) < corruptRate)
+                {
+                    std::uniform_int_distribution<size_t> bit(0, packet.size() * 8 - 1);
+                    size_t index = bit(corruptRng);
+                    packet[index / 8] ^= static_cast<uint8_t>(0x80 >> (index % 8));
+                }
+            }
+
             // --- Client: decompress ---
             start = std::chrono::steady_clock::now();
+            bool valid = true;
+            if (checksum)
+                valid = stripChecksum(packet);
+
             std::vector<EntityState> decoded;
-            if (method == NAIVE)
-                decoded = decodeNaive(packet);
-            else
+            View view;
+            int receivedSeq = -1;
+            if (valid)
             {
-                if (huffman)
-                    packet = huffman->decode(packet);
-                int receivedSeq;
-                View view = decodeSnapshot(packet, entityCount, client.received, receivedSeq);
+                if (method == NAIVE)
+                    valid = decodeNaive(packet, decoded);
+                else
+                {
+                    if (huffman)
+                        packet = huffman->decode(packet);
+                    valid = decodeSnapshot(packet, entityCount, client.received, receivedSeq, view);
+                }
+            }
+            decodeTime += microseconds(start);
+
+            if (!valid)
+            {
+                // Refused: the client does not acknowledge it, so the server keeps the old baseline.
+                rejected++;
+                continue;
+            }
+
+            if (method != NAIVE)
+            {
                 if (delta)
                     client.received[receivedSeq] = view;
                 for (const QuantizedState& q : view)
@@ -183,7 +222,6 @@ Result run(Method method, int entityCount, int hz, float lossRate)
                 if (!(view == expected))
                     desyncs++;
             }
-            decodeTime += microseconds(start);
             receivedPackets++;
 
             // Quantization error on the entities this client should see.
@@ -211,10 +249,11 @@ Result run(Method method, int entityCount, int hz, float lossRate)
 
     return {totalBytes * 8.0 / DURATION / 1000.0 / CLIENTS,
             encodeTime / sentPackets,
-            decodeTime / std::max(receivedPackets, 1),
+            decodeTime / std::max(receivedPackets + rejected, 1),
             errorSum / std::max(errorCount, 1L),
             maxError,
-            desyncs};
+            desyncs,
+            rejected};
 }
 }
 
@@ -223,31 +262,39 @@ void runBenchmark()
     struct Scenario
     {
         int entities, hz;
-        float loss;
+        float loss, corrupt;
+        bool checksum;
     };
-    // Change one parameter at a time; the reference is 100 entities, 30 Hz, 5% loss.
+    // Change one parameter at a time; the reference is 100 entities, 30 Hz, 5% loss, no corruption.
     std::vector<Scenario> scenarios = {
-        {10, 30, 0.05f}, {100, 30, 0.05f}, {1000, 30, 0.05f},
-        {100, 10, 0.05f}, {100, 20, 0.05f}, {100, 60, 0.05f},
-        {100, 30, 0.0f}, {100, 30, 0.2f},
+        // Without corruption, without checksum (as before)
+        {10, 30, 0.05f, 0.0f, false}, {100, 30, 0.05f, 0.0f, false}, {1000, 30, 0.05f, 0.0f, false},
+        {100, 10, 0.05f, 0.0f, false}, {100, 20, 0.05f, 0.0f, false}, {100, 60, 0.05f, 0.0f, false},
+        {100, 30, 0.0f, 0.0f, false}, {100, 30, 0.2f, 0.0f, false},
+        // Checksum cost when nothing is corrupted
+        {100, 30, 0.05f, 0.0f, true},
+        // Corruption: 5% of received packets get one flipped bit, small (S), medium (M), large (L)
+        {10, 30, 0.05f, 0.05f, false},   {100, 30, 0.05f, 0.05f, false},   {1000, 30, 0.05f, 0.05f, false},
+        {10, 30, 0.05f, 0.05f, true},    {100, 30, 0.05f, 0.05f, true},    {1000, 30, 0.05f, 0.05f, true},
     };
 
     std::ofstream csv("benchmark.csv");
-    csv << "method,entities,hz,loss,kbps_per_client,encode_us,decode_us,mean_error_px,max_error_px,desyncs\n";
-    std::printf("%-22s %6s %4s %5s %12s %10s %10s %10s %10s %7s\n", "method", "N", "Hz", "loss",
-                "kbit/s/cli", "enc (us)", "dec (us)", "err moy", "err max", "desync");
+    csv << "method,entities,hz,loss,corrupt,checksum,kbps_per_client,encode_us,decode_us,"
+           "mean_error_px,max_error_px,desyncs,rejected\n";
+    std::printf("%-22s %6s %4s %5s %5s %4s %11s %9s %9s %9s %10s %7s %8s\n", "method", "N", "Hz", "loss",
+                "corr", "crc", "kbit/s/cli", "enc (us)", "dec (us)", "err moy", "err max", "desync", "rejet");
 
     for (const Scenario& s : scenarios)
     {
         for (int m = NAIVE; m <= FILTER; m++)
         {
-            Result r = run(static_cast<Method>(m), s.entities, s.hz, s.loss);
-            std::printf("%-22s %6d %4d %4.0f%% %12.1f %10.1f %10.1f %10.4f %10.4f %7d\n", METHOD_NAMES[m],
-                        s.entities, s.hz, s.loss * 100, r.kbpsPerClient, r.encodeUs, r.decodeUs,
-                        r.meanError, r.maxError, r.desyncs);
-            csv << METHOD_NAMES[m] << ',' << s.entities << ',' << s.hz << ',' << s.loss << ','
-                << r.kbpsPerClient << ',' << r.encodeUs << ',' << r.decodeUs << ','
-                << r.meanError << ',' << r.maxError << ',' << r.desyncs << '\n';
+            Result r = run(static_cast<Method>(m), s.entities, s.hz, s.loss, s.corrupt, s.checksum);
+            std::printf("%-22s %6d %4d %4.0f%% %4.0f%% %4s %11.1f %9.1f %9.1f %9.4f %10.4f %7d %8d\n", METHOD_NAMES[m],
+                        s.entities, s.hz, s.loss * 100, s.corrupt * 100, s.checksum ? "on" : "off",
+                        r.kbpsPerClient, r.encodeUs, r.decodeUs, r.meanError, r.maxError, r.desyncs, r.rejected);
+            csv << METHOD_NAMES[m] << ',' << s.entities << ',' << s.hz << ',' << s.loss << ',' << s.corrupt << ','
+                << (s.checksum ? 1 : 0) << ',' << r.kbpsPerClient << ',' << r.encodeUs << ',' << r.decodeUs << ','
+                << r.meanError << ',' << r.maxError << ',' << r.desyncs << ',' << r.rejected << '\n';
         }
         std::printf("\n");
     }
