@@ -89,6 +89,28 @@ ball position every frame; when the ball stops, both computers apply the same
 result (cup removed, point, next turn). On macOS, port 5000 is used by AirPlay,
 so host from Windows/Linux or disable the AirPlay Receiver.
 
+## Compression benchmark
+
+```bash
+./build/ponger-build/ponger bench
+```
+
+Simulates a server with N moving entities sending snapshots to 4 clients, with
+simulated packet loss. Each method adds one technique to the previous one:
+
+| Method | Idea |
+|---|---|
+| `naive` | id + 3 floats per entity (16 bytes), the reference |
+| `quantized+bitpacking` | positions to 1/8 px (14 + 13 bits), angle on 9 bits |
+| `+delta` | only entities changed since the last snapshot the client acknowledged; small moves as 8-bit differences |
+| `+huffman` | static Huffman code on the bytes of the packet |
+| `+filter` | only entities within 300 px of the client |
+
+Packet loss: the server always compresses against the last snapshot the client
+**acknowledged**, so a lost packet (or ack) never breaks the client state
+(`desyncs` stays 0). Results (bandwidth, encode/decode time, quantization error)
+are printed and written to `benchmark.csv`. Code: `src/compression/`.
+
 ## Scoreboard
 
 `Scoreboard` (`includes/Scoreboard.hpp`) keeps the score of both teams and draws

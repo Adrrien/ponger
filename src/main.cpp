@@ -1,11 +1,18 @@
 #include "App.hpp"
 #include "Network.hpp"
+#include "compression/Benchmark.hpp"
 #include <iostream>
 #include <string>
 
 int main(int argc, char* argv[])
 {
     std::string mode = argc > 1 ? argv[1] : "";
+    if (mode == "bench")
+    {
+        runBenchmark();
+        return 0;
+    }
+
     Network network;
     if (mode == "host")
     {
