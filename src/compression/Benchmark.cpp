@@ -1,4 +1,5 @@
 #include "compression/Benchmark.hpp"
+#include "compression/Checksum.hpp"
 #include "compression/Huffman.hpp"
 #include "compression/Snapshot.hpp"
 #include <algorithm>
@@ -193,7 +194,7 @@ Result run(Method method, const Scenario& s)
             if (huffman)
                 packet = huffman->encode(packet);
             if (s.checksum)
-                addChecksum(packet);
+                appendChecksum(packet);
             encodeTime += microseconds(start);
             totalBytes += packet.size();
             sentPackets++;
@@ -212,7 +213,7 @@ Result run(Method method, const Scenario& s)
 
                 // --- Client: check and decompress ---
                 start = std::chrono::steady_clock::now();
-                bool ok = !s.checksum || checkAndRemoveChecksum(packet);
+                bool ok = !s.checksum || stripChecksum(packet);
                 std::vector<EntityState> decoded;
                 int receivedSeq = seq;
                 if (ok && method == NAIVE)

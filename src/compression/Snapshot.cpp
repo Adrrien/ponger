@@ -173,37 +173,3 @@ bool decodeSnapshot(const std::vector<uint8_t>& bytes, size_t entityCount,
     }
     return true;
 }
-
-namespace
-{
-uint32_t crc32(const uint8_t* data, size_t size)
-{
-    uint32_t crc = 0xFFFFFFFF;
-    for (size_t i = 0; i < size; i++)
-    {
-        crc ^= data[i];
-        for (int bit = 0; bit < 8; bit++)
-            crc = (crc >> 1) ^ (0xEDB88320 & (0u - (crc & 1)));
-    }
-    return ~crc;
-}
-}
-
-void addChecksum(std::vector<uint8_t>& packet)
-{
-    uint32_t crc = crc32(packet.data(), packet.size());
-    for (int i = 0; i < 4; i++)
-        packet.push_back(static_cast<uint8_t>(crc >> (8 * i)));
-}
-
-bool checkAndRemoveChecksum(std::vector<uint8_t>& packet)
-{
-    if (packet.size() < 4)
-        return false;
-    size_t size = packet.size() - 4;
-    uint32_t crc = 0;
-    for (int i = 0; i < 4; i++)
-        crc |= static_cast<uint32_t>(packet[size + i]) << (8 * i);
-    packet.resize(size);
-    return crc == crc32(packet.data(), size);
-}
