@@ -1,6 +1,7 @@
 #include "ScoreboardView.hpp"
 
 #include <algorithm>
+#include <filesystem>
 
 namespace
 {
@@ -24,6 +25,9 @@ ScoreboardView::ScoreboardView(unsigned int characterSize) : characterSize(chara
 
 bool ScoreboardView::loadFont(const std::string& path)
 {
+    std::error_code error;
+    if (!std::filesystem::exists(path, error))
+        return false;
     fontLoaded = font.openFromFile(path);
     return fontLoaded;
 }

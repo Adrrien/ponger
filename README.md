@@ -53,7 +53,7 @@ cmake --build build/ponger-build
 Then run the executable:
 
 ```bash
-./build/ponger
+./build/ponger-build/ponger
 ```
 
 On Windows PowerShell, use:
