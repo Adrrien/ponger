@@ -62,12 +62,14 @@ void App::run()
         }
 
         this->window.clear();
+        this->syncNetwork(ball);
         this->renderEntities();
         for (std::vector<Cup*>& teamCups : this->cups)
             for (Cup* cup : teamCups)
                 cup->render(this->window);
         if (!this->gameOver)
             ball->render(this->window);
+        this->renderRemoteBall(ball);
         this->renderPowerGauge();
         this->scoreboard.render(this->window, this->currentPlayer, this->gameOver);
         this->window.display();
@@ -142,6 +144,34 @@ void App::renderPowerGauge()
 void App::addEntity(Entity* entity)
 {
     entities.push_back(entity);
+}
+
+void App::setNetwork(Network* network)
+{
+    this->network = network;
+}
+
+// Envoie notre balle à l'adversaire et lit la position de la sienne.
+void App::syncNetwork(Ball* ball)
+{
+    if (!this->network)
+        return;
+
+    this->network->sendPosition(ball->getPosition());
+    if (this->network->receivePosition(this->remotePosition))
+        this->hasRemotePosition = true;
+}
+
+// Dessine la balle de l'adversaire en bleu.
+void App::renderRemoteBall(Ball* ball)
+{
+    if (!this->network || !this->hasRemotePosition)
+        return;
+
+    sf::CircleShape remote(ball->getRadius());
+    remote.setPosition(this->remotePosition);
+    remote.setFillColor(sf::Color::Blue);
+    this->window.draw(remote);
 }
 
 

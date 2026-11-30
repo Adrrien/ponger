@@ -16,9 +16,9 @@ add_executable(ponger ${PROJECT_SOURCES})
 
 set(SFML_STATIC_LIBRARIES ON)
 set(SFML_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/SFML/lib/cmake/SFML")
-find_package(SFML 3 COMPONENTS Graphics REQUIRED CONFIG)
+find_package(SFML 3 COMPONENTS Graphics Network REQUIRED CONFIG)
 
-target_link_libraries(ponger PRIVATE SFML::Graphics)
+target_link_libraries(ponger PRIVATE SFML::Graphics SFML::Network)
 
 target_include_directories(ponger PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/includes"

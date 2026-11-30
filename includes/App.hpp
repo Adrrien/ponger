@@ -21,6 +21,7 @@
 #include "Player.hpp"
 #include "Scoreboard.hpp"
 #include "entities/Cup.hpp"
+#include "Network.hpp"
 
 class App
 {
@@ -34,14 +35,22 @@ private:
     bool gameOver = false;
     Scoreboard scoreboard;
 
+    // Multijoueur (optionnel : nullptr en solo)
+    Network* network = nullptr;
+    sf::Vector2f remotePosition;
+    bool hasRemotePosition = false;
+
     std::vector<Cup*> createCups(float firstRowY, float direction, sf::Color color);
     void checkThrow(Ball* ball);
     void renderEntities();
     void renderPowerGauge();
     void cleanUpEntities();
+    void syncNetwork(Ball* ball);
+    void renderRemoteBall(Ball* ball);
 public:
     App(std::string title, unsigned int width, unsigned int height);
     ~App();
     void run();
     void addEntity(Entity* entity);
+    void setNetwork(Network* network);
 };

@@ -1,9 +1,30 @@
 #include "App.hpp"
+#include "Network.hpp"
+#include <iostream>
+#include <string>
 
-int main()
+int main(int argc, char* argv[])
 {
-    App app("Ponger", 1280, 720);
-    app.run();
+    std::string mode = argc > 1 ? argv[1] : "";
+    Network network;
+    if (mode == "host")
+    {
+        if (!network.host())
+            return 1;
+    }
+    else if (mode == "join")
+    {
+        if (argc < 3 || !network.join(argv[2]))
+        {
+            std::cout << "Usage : ponger join <ip>\n";
+            return 1;
+        }
+    }
 
+    App app("Ponger", 1280, 720);
+    if (network.isConnected())
+        app.setNetwork(&network);
+
+    app.run();
     return 0;
 }
