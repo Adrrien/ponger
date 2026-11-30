@@ -82,45 +82,54 @@ bool App::isMyTurn() const
 }
 
 // Our turn: we move the ball and send its position to the opponent.
+// When it stops, we decide which cup was hit and send it too:
+// the thrower is the only one to decide, so both computers stay in sync.
 void App::playLocalBall(Ball* ball)
 {
     ball->move(&this->window);
     bool stopped = ball->hasStopped();
+    int hitCup = stopped ? this->findHitCup(ball) : -1;
     if (this->network)
-        this->network->sendBall(ball->getPosition(), stopped);
+        this->network->sendBall(ball->getPosition(), stopped, hitCup);
     if (stopped)
-        this->endThrow(ball);
+        this->endThrow(ball, hitCup);
 }
 
-// Opponent's turn: we just copy the position received from the network.
+// Opponent's turn: we just copy what we receive from the network.
 void App::receiveRemoteBall(Ball* ball)
 {
     sf::Vector2f position;
     bool stopped;
-    if (!this->network->receiveBall(position, stopped))
+    int hitCup;
+    if (!this->network->receiveBall(position, stopped, hitCup))
         return;
 
     ball->setPosition(position.x, position.y);
     if (stopped)
-        this->endThrow(ball);
+        this->endThrow(ball, hitCup);
 }
 
-// The ball has stopped. If it is inside an opponent's cup, that cup is removed
-// and the player scores. Then it's the other player's turn.
-// Both computers run this with the same final position, so they stay in sync.
-void App::endThrow(Ball* ball)
+// Index of the opponent's cup the ball stopped in, or -1.
+int App::findHitCup(Ball* ball)
+{
+    std::vector<Cup*>& targets = this->cups[1 - this->currentPlayer];
+    for (size_t i = 0; i < targets.size(); i++)
+        if (targets[i]->contains(ball))
+            return static_cast<int>(i);
+    return -1;
+}
+
+// End of a throw: remove the hit cup and score, then it's the other player's turn.
+// The thrower wins when the opponent has no cup left.
+void App::endThrow(Ball* ball, int hitCup)
 {
     int opponent = 1 - this->currentPlayer;
     std::vector<Cup*>& targets = this->cups[opponent];
-    for (size_t i = 0; i < targets.size(); i++)
+    if (hitCup >= 0 && hitCup < static_cast<int>(targets.size()))
     {
-        if (targets[i]->contains(ball))
-        {
-            delete targets[i];
-            targets.erase(targets.begin() + i);
-            this->scoreboard.addPoint(this->currentPlayer);
-            break;
-        }
+        delete targets[hitCup];
+        targets.erase(targets.begin() + hitCup);
+        this->scoreboard.addPoint(this->currentPlayer);
     }
 
     ball->reset();

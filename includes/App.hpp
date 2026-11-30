@@ -43,7 +43,8 @@ private:
     bool isMyTurn() const;
     void playLocalBall(Ball* ball);
     void receiveRemoteBall(Ball* ball);
-    void endThrow(Ball* ball);
+    int findHitCup(Ball* ball);
+    void endThrow(Ball* ball, int hitCup);
     void renderEntities();
     void renderPowerGauge();
     void cleanUpEntities();

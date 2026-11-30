@@ -54,18 +54,18 @@ bool Network::isConnected() const
     return connected;
 }
 
-void Network::sendBall(sf::Vector2f position, bool stopped)
+void Network::sendBall(sf::Vector2f position, bool stopped, int hitCup)
 {
     if (!connected)
         return;
 
     sf::Packet packet;
-    packet << position.x << position.y << stopped;
+    packet << position.x << position.y << stopped << static_cast<std::int32_t>(hitCup);
     if (socket.send(packet) == sf::Socket::Status::Disconnected)
         connected = false;
 }
 
-bool Network::receiveBall(sf::Vector2f& position, bool& stopped)
+bool Network::receiveBall(sf::Vector2f& position, bool& stopped, int& hitCup)
 {
     if (!connected)
         return false;
@@ -79,7 +79,9 @@ bool Network::receiveBall(sf::Vector2f& position, bool& stopped)
     stopped = false;
     while (!stopped && (status = socket.receive(packet)) == sf::Socket::Status::Done)
     {
-        packet >> position.x >> position.y >> stopped;
+        std::int32_t cup;
+        packet >> position.x >> position.y >> stopped >> cup;
+        hitCup = cup;
         packet.clear();
         received = true;
     }

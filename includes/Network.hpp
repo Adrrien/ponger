@@ -19,9 +19,10 @@ public:
     bool isConnected() const;
 
     // stopped = true quand la balle lancée s'est arrêtée (fin du lancer).
-    void sendBall(sf::Vector2f position, bool stopped);
+    // hitCup = numéro du verre touché, ou -1 si aucun.
+    void sendBall(sf::Vector2f position, bool stopped, int hitCup);
     // Renvoie true si une nouvelle position de la balle adverse est arrivée.
-    bool receiveBall(sf::Vector2f& position, bool& stopped);
+    bool receiveBall(sf::Vector2f& position, bool& stopped, int& hitCup);
 
 private:
     sf::TcpSocket socket;
