@@ -3,7 +3,8 @@
 
 namespace
 {
-constexpr float maxLaunchSpeed = 15.0f;
+// With the ball's 0.97 slow-down factor, full power travels ~650 px: never past the table.
+constexpr float maxLaunchSpeed = 20.0f;
 constexpr float ballRadius = 15.0f;
 
 Ball* createBall(const sf::Window* window, bool fromTop)
@@ -18,7 +19,7 @@ Player::Player(sf::Window* window, bool fromTop) : fromTop(fromTop)
 {
     this->ball = createBall(window, this->fromTop);
     this->movingSpeed = 2.0f;
-    this->launchForce = 0.2f;
+    this->launchForce = 0.25f;
     this->lauchSpeed = 0.0f;
 }
 

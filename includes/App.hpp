@@ -20,39 +20,25 @@
 
 #include "Player.hpp"
 #include "Scoreboard.hpp"
-#include "ScoreboardView.hpp"
 #include "entities/Cup.hpp"
 
 class App
 {
 private:
-    static constexpr int RED = 0;
-    static constexpr int BLUE = 1;
-    static constexpr int PLAYER_COUNT = 2;
-
     sf::RenderWindow window;
-    // RED plays from the bottom, BLUE from the top.
-    Player* players[PLAYER_COUNT];
     std::vector<Entity* > entities;
-    // Non-owning views on each team's cups stored in `entities`.
-    std::vector<Cup*> cups[PLAYER_COUNT];
-    int currentPlayer = RED;
+
+    Player* players[2];         // 0 = Rouge (plays from the bottom), 1 = Bleu (from the top)
+    std::vector<Cup*> cups[2];  // cups of each team
+    int currentPlayer = 0;      // Rouge starts
     bool gameOver = false;
     Scoreboard scoreboard;
-    ScoreboardView scoreboardView;
 
-    static const char* teamName(int team);
-
-    void entitiesDeclaration();
-    std::vector<Cup*> createRack(const std::vector<int>& rows, float centerX, float firstRowY, float direction, sf::Color color);
-    void removeEntity(Entity* entity);
+    std::vector<Cup*> createCups(float firstRowY, float direction, sf::Color color);
+    void checkThrow(Ball* ball);
     void renderEntities();
     void renderPowerGauge();
-    void renderTurn();
     void cleanUpEntities();
-    void checkThrow(Ball* ball);
-    void endTurn(Ball* ball);
-    void updateTitle();
 public:
     App(std::string title, unsigned int width, unsigned int height);
     ~App();

@@ -70,16 +70,15 @@ Use the left and right arrow keys to position the ball, then hold
 **Space** to charge and release it to launch. The green gauge at the top
 left shows the current launch power. Two players take turns on the same
 keyboard, Red first: Red throws upward from the bottom, Blue downward from the
-top. Each side has 10 cups in a 4-3-2-1 triangle facing the opponent's. Landing
-the ball in an opponent's cup removes that cup and scores a point (your own
-cups don't count); the turn ends on a hit or when the ball stops. The first
-player to clear all the opponent's cups wins.
+top. Each side has 10 cups in a 4-3-2-1 triangle facing the opponent's. The ball only scores where it
+lands: dose the power so it stops inside an opponent's cup, which is then
+removed and earns a point (full power overshoots the table). The turn ends when
+the ball stops. The first player to clear all the opponent's cups wins.
 
 ## Scoreboard
 
-- `Scoreboard` (`includes/Scoreboard.hpp`) holds the players' scores without any SFML dependency, so it can run on the server. It serializes to a bit-packed full snapshot (`serializeFull`) or to a delta against the last state acked by the client (`serializeDelta`). `deserialize` rejects a delta whose baseline version does not match (lost packet) or a truncated packet, leaving the state untouched.
-- `ScoreboardView` draws the ranking on screen (it loads a system font, or `assets/fonts/font.ttf` if present).
-- `BitWriter` / `BitReader` (`includes/network/BitStream.hpp`) provide bit-level packing.
+`Scoreboard` (`includes/Scoreboard.hpp`) keeps the score of both teams and draws
+it at the top left, along with whose turn it is (or the winner).
 
 ## Notes
 

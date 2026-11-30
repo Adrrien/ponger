@@ -11,7 +11,7 @@ Ball::Ball(float x, float y, float radius, float launchDirection) : Entity(x, y,
     this->startPosition = sf::Vector2f(x, y);
     this->velocity = sf::Vector2f(0, 0);
     this->isLaunched = false;
-    this->slowDownFactor = 0.99f;
+    this->slowDownFactor = 0.97f;
 }
 
 void Ball::move(sf::Window* window)
