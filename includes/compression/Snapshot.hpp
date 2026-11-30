@@ -27,7 +27,8 @@ EntityState dequantize(const QuantizedState& state);
 
 // Naive reference: every entity sent as id + 3 floats (16 bytes).
 std::vector<uint8_t> encodeNaive(const std::vector<EntityState>& entities);
-std::vector<EntityState> decodeNaive(const std::vector<uint8_t>& bytes);
+// Returns false if the packet is malformed (wrong size or id).
+bool decodeNaive(const std::vector<uint8_t>& bytes, size_t entityCount, std::vector<EntityState>& entities);
 
 // Bit-packed snapshot.
 // delta = false: every entity is sent in full.
@@ -38,5 +39,11 @@ std::vector<uint8_t> encodeSnapshot(int seq, const View& current, bool delta,
                                     const std::vector<bool>& relevant);
 
 // `received` holds the snapshots this client already has (used as baselines).
-View decodeSnapshot(const std::vector<uint8_t>& bytes, size_t entityCount,
-                    const std::map<int, View>& received, int& seq);
+// Returns false if the baseline is unknown (e.g. corrupted packet).
+bool decodeSnapshot(const std::vector<uint8_t>& bytes, size_t entityCount,
+                    const std::map<int, View>& received, int& seq, View& view);
+
+// CRC32 added at the end of a packet, to detect corrupted data.
+void addChecksum(std::vector<uint8_t>& packet);
+// Removes the checksum; returns false if the packet was altered.
+bool checkAndRemoveChecksum(std::vector<uint8_t>& packet);

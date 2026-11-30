@@ -73,18 +73,25 @@ std::vector<uint8_t> encodeNaive(const std::vector<EntityState>& entities)
     return bytes;
 }
 
-std::vector<EntityState> decodeNaive(const std::vector<uint8_t>& bytes)
+bool decodeNaive(const std::vector<uint8_t>& bytes, size_t entityCount, std::vector<EntityState>& entities)
 {
+    if (bytes.size() < 4)
+        return false;
     uint32_t count;
     std::memcpy(&count, bytes.data(), 4);
-    std::vector<EntityState> entities(count);
+    if (count != entityCount || bytes.size() != 4 + 16 * count)
+        return false;
+
+    entities.assign(count, {0, 0, 0});
     for (uint32_t i = 0; i < count; i++)
     {
         uint32_t id;
         std::memcpy(&id, &bytes[4 + 16 * i], 4);
+        if (id >= count)
+            return false;
         std::memcpy(&entities[id], &bytes[8 + 16 * i], 12);
     }
-    return entities;
+    return true;
 }
 
 std::vector<uint8_t> encodeSnapshot(int seq, const View& current, bool delta,
@@ -127,24 +134,29 @@ std::vector<uint8_t> encodeSnapshot(int seq, const View& current, bool delta,
     return writer.data();
 }
 
-View decodeSnapshot(const std::vector<uint8_t>& bytes, size_t entityCount,
-                    const std::map<int, View>& received, int& seq)
+bool decodeSnapshot(const std::vector<uint8_t>& bytes, size_t entityCount,
+                    const std::map<int, View>& received, int& seq, View& view)
 {
     BitReader reader(bytes);
     seq = reader.read(SEQ_BITS);
     bool delta = reader.read(1);
 
-    View view(entityCount);
+    view.assign(entityCount, QuantizedState());
     if (!delta)
     {
         for (QuantizedState& state : view)
             state = readFull(reader);
-        return view;
+        return true;
     }
 
     int baselineSeq = reader.read(SEQ_BITS);
     if (baselineSeq != NO_BASELINE)
-        view = received.at(baselineSeq);
+    {
+        auto baseline = received.find(baselineSeq);
+        if (baseline == received.end())
+            return false;
+        view = baseline->second;
+    }
 
     for (QuantizedState& state : view)
     {
@@ -159,5 +171,39 @@ View decodeSnapshot(const std::vector<uint8_t>& bytes, size_t entityCount,
         else
             state = readFull(reader);
     }
-    return view;
+    return true;
+}
+
+namespace
+{
+uint32_t crc32(const uint8_t* data, size_t size)
+{
+    uint32_t crc = 0xFFFFFFFF;
+    for (size_t i = 0; i < size; i++)
+    {
+        crc ^= data[i];
+        for (int bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ (0xEDB88320 & (0u - (crc & 1)));
+    }
+    return ~crc;
+}
+}
+
+void addChecksum(std::vector<uint8_t>& packet)
+{
+    uint32_t crc = crc32(packet.data(), packet.size());
+    for (int i = 0; i < 4; i++)
+        packet.push_back(static_cast<uint8_t>(crc >> (8 * i)));
+}
+
+bool checkAndRemoveChecksum(std::vector<uint8_t>& packet)
+{
+    if (packet.size() < 4)
+        return false;
+    size_t size = packet.size() - 4;
+    uint32_t crc = 0;
+    for (int i = 0; i < 4; i++)
+        crc |= static_cast<uint32_t>(packet[size + i]) << (8 * i);
+    packet.resize(size);
+    return crc == crc32(packet.data(), size);
 }
