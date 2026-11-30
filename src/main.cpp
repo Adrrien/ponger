@@ -23,7 +23,7 @@ int main(int argc, char* argv[])
 
     App app("Ponger", 1280, 720);
     if (network.isConnected())
-        app.setNetwork(&network);
+        app.setNetwork(&network, mode == "host" ? 0 : 1); // host = Rouge, join = Bleu
 
     app.run();
     return 0;

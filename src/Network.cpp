@@ -54,30 +54,32 @@ bool Network::isConnected() const
     return connected;
 }
 
-void Network::sendPosition(sf::Vector2f position)
+void Network::sendBall(sf::Vector2f position, bool stopped)
 {
     if (!connected)
         return;
 
     sf::Packet packet;
-    packet << position.x << position.y;
+    packet << position.x << position.y << stopped;
     if (socket.send(packet) == sf::Socket::Status::Disconnected)
         connected = false;
 }
 
-bool Network::receivePosition(sf::Vector2f& position)
+bool Network::receiveBall(sf::Vector2f& position, bool& stopped)
 {
     if (!connected)
         return false;
 
     bool received = false;
     sf::Packet packet;
-    sf::Socket::Status status;
+    sf::Socket::Status status = sf::Socket::Status::Done;
 
-    // On lit tous les messages en attente et on garde le dernier.
-    while ((status = socket.receive(packet)) == sf::Socket::Status::Done)
+    // On lit les messages en attente et on garde le dernier,
+    // sauf si la balle s'est arrêtée : ce message ne doit pas être perdu.
+    stopped = false;
+    while (!stopped && (status = socket.receive(packet)) == sf::Socket::Status::Done)
     {
-        packet >> position.x >> position.y;
+        packet >> position.x >> position.y >> stopped;
         packet.clear();
         received = true;
     }

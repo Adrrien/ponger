@@ -49,7 +49,7 @@ void App::run()
             if (event->is<sf::Event::Closed>())
                 this->window.close();
 
-            if (!this->gameOver)
+            if (!this->gameOver && this->isMyTurn())
                 this->players[this->currentPlayer]->playerEvent(&event, &this->window);
         }
 
@@ -57,32 +57,60 @@ void App::run()
         Ball* ball = this->players[this->currentPlayer]->getBall();
         if (!this->gameOver)
         {
-            ball->move(&this->window);
-            this->checkThrow(ball);
+            if (this->isMyTurn())
+                this->playLocalBall(ball);
+            else
+                this->receiveRemoteBall(ball);
         }
 
         this->window.clear();
-        this->syncNetwork(ball);
         this->renderEntities();
         for (std::vector<Cup*>& teamCups : this->cups)
             for (Cup* cup : teamCups)
                 cup->render(this->window);
         if (!this->gameOver)
             ball->render(this->window);
-        this->renderRemoteBall(ball);
         this->renderPowerGauge();
         this->scoreboard.render(this->window, this->currentPlayer, this->gameOver);
         this->window.display();
     }
 }
 
-// The throw ends when the ball stops. If it stopped inside an opponent's cup,
-// that cup is removed and the player scores. Then it's the other player's turn.
-void App::checkThrow(Ball* ball)
+// Solo: one computer plays both teams. Online: only our own team.
+bool App::isMyTurn() const
 {
-    if (!ball->hasStopped())
+    return this->network == nullptr || this->currentPlayer == this->localTeam;
+}
+
+// Our turn: we move the ball and send its position to the opponent.
+void App::playLocalBall(Ball* ball)
+{
+    ball->move(&this->window);
+    bool stopped = ball->hasStopped();
+    if (this->network)
+        this->network->sendBall(ball->getPosition(), stopped);
+    if (stopped)
+        this->endThrow(ball);
+}
+
+// Opponent's turn: we just copy the position received from the network.
+void App::receiveRemoteBall(Ball* ball)
+{
+    sf::Vector2f position;
+    bool stopped;
+    if (!this->network->receiveBall(position, stopped))
         return;
 
+    ball->setPosition(position.x, position.y);
+    if (stopped)
+        this->endThrow(ball);
+}
+
+// The ball has stopped. If it is inside an opponent's cup, that cup is removed
+// and the player scores. Then it's the other player's turn.
+// Both computers run this with the same final position, so they stay in sync.
+void App::endThrow(Ball* ball)
+{
     int opponent = 1 - this->currentPlayer;
     std::vector<Cup*>& targets = this->cups[opponent];
     for (size_t i = 0; i < targets.size(); i++)
@@ -146,34 +174,12 @@ void App::addEntity(Entity* entity)
     entities.push_back(entity);
 }
 
-void App::setNetwork(Network* network)
+void App::setNetwork(Network* network, int localTeam)
 {
     this->network = network;
+    this->localTeam = localTeam;
+    this->window.setTitle(localTeam == 0 ? "Ponger - Rouge" : "Ponger - Bleu");
 }
-
-// Envoie notre balle à l'adversaire et lit la position de la sienne.
-void App::syncNetwork(Ball* ball)
-{
-    if (!this->network)
-        return;
-
-    this->network->sendPosition(ball->getPosition());
-    if (this->network->receivePosition(this->remotePosition))
-        this->hasRemotePosition = true;
-}
-
-// Dessine la balle de l'adversaire en bleu.
-void App::renderRemoteBall(Ball* ball)
-{
-    if (!this->network || !this->hasRemotePosition)
-        return;
-
-    sf::CircleShape remote(ball->getRadius());
-    remote.setPosition(this->remotePosition);
-    remote.setFillColor(sf::Color::Blue);
-    this->window.draw(remote);
-}
-
 
 App::~App() {
     this->cleanUpEntities();

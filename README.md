@@ -75,6 +75,20 @@ lands: dose the power so it stops inside an opponent's cup, which is then
 removed and earns a point (full power overshoots the table). The turn ends when
 the ball stops. The first player to clear all the opponent's cups wins.
 
+## Multiplayer (two computers)
+
+One player hosts (red team), the other joins (blue team) over TCP port 5000:
+
+```bash
+./ponger host            # Rouge, waits for the other player
+./ponger join <host-ip>  # Bleu
+```
+
+Each player can only throw during their own turn. The active player sends the
+ball position every frame; when the ball stops, both computers apply the same
+result (cup removed, point, next turn). On macOS, port 5000 is used by AirPlay,
+so host from Windows/Linux or disable the AirPlay Receiver.
+
 ## Scoreboard
 
 `Scoreboard` (`includes/Scoreboard.hpp`) keeps the score of both teams and draws

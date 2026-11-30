@@ -35,22 +35,22 @@ private:
     bool gameOver = false;
     Scoreboard scoreboard;
 
-    // Multijoueur (optionnel : nullptr en solo)
+    // Online: network != nullptr and localTeam is the team played on this computer.
     Network* network = nullptr;
-    sf::Vector2f remotePosition;
-    bool hasRemotePosition = false;
+    int localTeam = 0;
 
     std::vector<Cup*> createCups(float firstRowY, float direction, sf::Color color);
-    void checkThrow(Ball* ball);
+    bool isMyTurn() const;
+    void playLocalBall(Ball* ball);
+    void receiveRemoteBall(Ball* ball);
+    void endThrow(Ball* ball);
     void renderEntities();
     void renderPowerGauge();
     void cleanUpEntities();
-    void syncNetwork(Ball* ball);
-    void renderRemoteBall(Ball* ball);
 public:
     App(std::string title, unsigned int width, unsigned int height);
     ~App();
     void run();
     void addEntity(Entity* entity);
-    void setNetwork(Network* network);
+    void setNetwork(Network* network, int localTeam);
 };

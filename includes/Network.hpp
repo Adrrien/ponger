@@ -6,7 +6,7 @@
 // Connexion simple entre deux joueurs (TCP).
 // - Un joueur fait "host" : il attend la connexion.
 // - L'autre fait "join <ip>" : il se connecte à l'hôte.
-// Ensuite, chacun envoie la position de sa balle à chaque image.
+// Ensuite, le joueur dont c'est le tour envoie la position de sa balle à chaque image.
 class Network
 {
 public:
@@ -18,9 +18,10 @@ public:
     bool join(const std::string& ip);   // se connecte à l'hôte
     bool isConnected() const;
 
-    void sendPosition(sf::Vector2f position);
-    // Renvoie true si une nouvelle position de l'adversaire est arrivée.
-    bool receivePosition(sf::Vector2f& position);
+    // stopped = true quand la balle lancée s'est arrêtée (fin du lancer).
+    void sendBall(sf::Vector2f position, bool stopped);
+    // Renvoie true si une nouvelle position de la balle adverse est arrivée.
+    bool receiveBall(sf::Vector2f& position, bool& stopped);
 
 private:
     sf::TcpSocket socket;
