@@ -20,6 +20,7 @@
 
 #include "Player.hpp"
 #include "entities/Cup.hpp"
+#include "Network.hpp"
 
 class App
 {
@@ -28,14 +29,22 @@ private:
     Player* player;
     std::vector<Entity* > entities;
 
+    // Multijoueur (optionnel : nullptr en solo)
+    Network* network = nullptr;
+    sf::Vector2f remotePosition;
+    bool hasRemotePosition = false;
+
     void entitiesDeclaration();
     void renderEntities();
     void renderPowerGauge();
     void cleanUpEntities();
     void checkWin(Cup* cup, Ball* ball);
+    void syncNetwork(Ball* ball);
+    void renderRemoteBall(Ball* ball);
 public:
     App(std::string title, unsigned int width, unsigned int height);
     ~App();
     void run();
     void addEntity(Entity* entity);
+    void setNetwork(Network* network);
 };
