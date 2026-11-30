@@ -4,11 +4,19 @@
 namespace
 {
 constexpr float maxLaunchSpeed = 15.0f;
+constexpr float ballRadius = 15.0f;
+
+Ball* createBall(const sf::Window* window, bool fromTop)
+{
+    const sf::Vector2u size = window->getSize();
+    const float y = fromTop ? 10.0f : size.y - 2.0f * ballRadius - 10.0f;
+    return new Ball(size.x / 2.0f - ballRadius, y, ballRadius, fromTop ? 1.0f : -1.0f);
+}
 }
 
-Player::Player(sf::Window* window)
+Player::Player(sf::Window* window, bool fromTop) : fromTop(fromTop)
 {
-    this->ball = new Ball(window->getSize().x / 2, window->getSize().y - 50, 50);
+    this->ball = createBall(window, this->fromTop);
     this->movingSpeed = 2.0f;
     this->launchForce = 0.2f;
     this->lauchSpeed = 0.0f;
@@ -47,7 +55,7 @@ void Player::resetBall(sf::Window* window)
 {
     delete this->ball;
     this->lauchSpeed = 0.0f;
-    this->ball = new Ball(window->getSize().x / 2, window->getSize().y - 50, 50);
+    this->ball = createBall(window, this->fromTop);
 }
 
 

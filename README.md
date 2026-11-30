@@ -68,9 +68,12 @@ cmake --build build\ponger-build --config Release
 
 Use the left and right arrow keys to position the ball, then hold
 **Space** to charge and release it to launch. The green gauge at the top
-left shows the current launch power. Put the ball in the red cup to win the
-round: the score increases, the window title shows the win, and the ball
-returns to its starting position.
+left shows the current launch power. Two players take turns on the same
+keyboard, Red first: Red throws upward from the bottom, Blue downward from the
+top. Each side has 10 cups in a 4-3-2-1 triangle facing the opponent's. Landing
+the ball in an opponent's cup removes that cup and scores a point (your own
+cups don't count); the turn ends on a hit or when the ball stops. The first
+player to clear all the opponent's cups wins.
 
 ## Scoreboard
 

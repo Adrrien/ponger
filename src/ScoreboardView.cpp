@@ -68,3 +68,15 @@ void ScoreboardView::render(sf::RenderWindow& window, const Scoreboard& scoreboa
         window.draw(lines[i]);
     }
 }
+
+void ScoreboardView::renderText(sf::RenderWindow& window, const std::string& label, sf::Vector2f position, sf::Color color) const
+{
+    if (!fontLoaded)
+        return;
+
+    sf::Text text(font, label, characterSize);
+    text.setStyle(sf::Text::Bold);
+    text.setFillColor(color);
+    text.setPosition(position);
+    window.draw(text);
+}

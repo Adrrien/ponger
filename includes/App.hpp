@@ -26,19 +26,33 @@
 class App
 {
 private:
-    static constexpr uint8_t LOCAL_PLAYER_ID = 0;
+    static constexpr int RED = 0;
+    static constexpr int BLUE = 1;
+    static constexpr int PLAYER_COUNT = 2;
 
     sf::RenderWindow window;
-    Player* player;
+    // RED plays from the bottom, BLUE from the top.
+    Player* players[PLAYER_COUNT];
     std::vector<Entity* > entities;
+    // Non-owning views on each team's cups stored in `entities`.
+    std::vector<Cup*> cups[PLAYER_COUNT];
+    int currentPlayer = RED;
+    bool gameOver = false;
     Scoreboard scoreboard;
     ScoreboardView scoreboardView;
 
+    static const char* teamName(int team);
+
     void entitiesDeclaration();
+    std::vector<Cup*> createRack(const std::vector<int>& rows, float centerX, float firstRowY, float direction, sf::Color color);
+    void removeEntity(Entity* entity);
     void renderEntities();
     void renderPowerGauge();
+    void renderTurn();
     void cleanUpEntities();
-    void checkWin(Cup* cup, Ball* ball);
+    void checkThrow(Ball* ball);
+    void endTurn(Ball* ball);
+    void updateTitle();
 public:
     App(std::string title, unsigned int width, unsigned int height);
     ~App();

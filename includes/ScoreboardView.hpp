@@ -17,4 +17,5 @@ public:
 
     bool loadFont(const std::string& path);
     void render(sf::RenderWindow& window, const Scoreboard& scoreboard, sf::Vector2f position) const;
+    void renderText(sf::RenderWindow& window, const std::string& label, sf::Vector2f position, sf::Color color) const;
 };

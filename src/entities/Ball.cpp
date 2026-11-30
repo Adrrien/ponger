@@ -1,7 +1,13 @@
 #include "entities/Ball.hpp"
 
-Ball::Ball(float x, float y, float radius) : Entity(x, y, radius, sf::Color::White) 
+namespace
 {
+constexpr float stopSpeed = 0.2f;
+}
+
+Ball::Ball(float x, float y, float radius, float launchDirection) : Entity(x, y, radius, sf::Color::White) 
+{
+    this->launchDirection = launchDirection;
     this->startPosition = sf::Vector2f(x, y);
     this->velocity = sf::Vector2f(0, 0);
     this->isLaunched = false;
@@ -51,7 +57,7 @@ void Ball::launch(float speed)
     if (!this->isLaunched)
     {
         this->isLaunched = true;
-        this->velocity.y = -speed;
+        this->velocity.y = this->launchDirection * speed;
     }
 }
 
@@ -60,6 +66,12 @@ void Ball::reset()
     this->shape.setPosition(this->startPosition);
     this->velocity = sf::Vector2f(0, 0);
     this->isLaunched = false;
+}
+
+bool Ball::hasStopped() const
+{
+    return this->isLaunched &&
+        (this->velocity.x * this->velocity.x + this->velocity.y * this->velocity.y) < stopSpeed * stopSpeed;
 }
 
 Ball::~Ball() = default;

@@ -10,13 +10,15 @@ private:
     float movingSpeed;
     float launchForce;
     float lauchSpeed;
+    bool fromTop;
 
     void left();
     void right();
     void launch();
     void resetBall(sf::Window* window);
 public:
-    Player(sf::Window* window);
+    // fromTop: the player stands at the top of the window and throws downward.
+    Player(sf::Window* window, bool fromTop = false);
     ~Player();
 
     Ball* getBall();
