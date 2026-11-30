@@ -125,10 +125,11 @@ Graphs for the report (needs `pip3 install matplotlib`):
 python3 scripts/plot_benchmark.py build/ponger-build/benchmark.csv graphs
 ```
 
-Excel table (needs `pip3 install openpyxl`):
+Excel table and slides (needs `pip3 install openpyxl python-pptx`):
 
 ```bash
 python3 scripts/export_excel.py build/ponger-build/benchmark.csv graphs/resultats.xlsx
+python3 scripts/make_slides.py graphs graphs/presentation.pptx
 ```
 
 ## Scoreboard
