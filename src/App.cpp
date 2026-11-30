@@ -4,7 +4,9 @@
 App::App(std::string title, unsigned int width, unsigned int height) : window(sf::VideoMode({width, height}), title)
 {
     this->player = new Player(&window);
+    this->scoreboard.addPlayer(LOCAL_PLAYER_ID, "Player 1");
 }
+
 
 
 void App::entitiesDeclaration()
@@ -38,6 +40,7 @@ void App::run()
         this->renderEntities();
         ball->render(this->window);
         this->renderPowerGauge();
+        this->scoreboardView.render(this->window, this->scoreboard, {30.f, 70.f});
         this->window.display();
     }
 }
@@ -67,6 +70,7 @@ void App::checkWin(Cup* cup, Ball* ball)
         return;
 
     this->window.setTitle("Ponger - WIN!");
+    this->scoreboard.addPoints(LOCAL_PLAYER_ID, 1);
     ball->reset();
 }
 

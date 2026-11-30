@@ -19,14 +19,20 @@
 #endif
 
 #include "Player.hpp"
+#include "Scoreboard.hpp"
+#include "ScoreboardView.hpp"
 #include "entities/Cup.hpp"
 
 class App
 {
 private:
+    static constexpr uint8_t LOCAL_PLAYER_ID = 0;
+
     sf::RenderWindow window;
     Player* player;
     std::vector<Entity* > entities;
+    Scoreboard scoreboard;
+    ScoreboardView scoreboardView;
 
     void entitiesDeclaration();
     void renderEntities();

@@ -72,6 +72,12 @@ left shows the current launch power. Put the ball in the red cup to win the
 round: the score increases, the window title shows the win, and the ball
 returns to its starting position.
 
+## Scoreboard
+
+- `Scoreboard` (`includes/Scoreboard.hpp`) holds the players' scores without any SFML dependency, so it can run on the server. It serializes to a bit-packed full snapshot (`serializeFull`) or to a delta against the last state acked by the client (`serializeDelta`). `deserialize` rejects a delta whose baseline version does not match (lost packet) or a truncated packet, leaving the state untouched.
+- `ScoreboardView` draws the ranking on screen (it loads a system font, or `assets/fonts/font.ttf` if present).
+- `BitWriter` / `BitReader` (`includes/network/BitStream.hpp`) provide bit-level packing.
+
 ## Notes
 
 This project currently includes a minimal setup and can be extended with gameplay logic, assets, and additional modules as development continues.
