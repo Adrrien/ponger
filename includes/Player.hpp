@@ -15,7 +15,6 @@ private:
     void left();
     void right();
     void launch();
-    void resetBall(sf::Window* window);
 public:
     // fromTop: the player stands at the top of the window and throws downward.
     Player(sf::Window* window, bool fromTop = false);

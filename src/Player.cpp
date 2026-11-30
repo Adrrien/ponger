@@ -52,13 +52,6 @@ void Player::launch()
     }
 }
 
-void Player::resetBall(sf::Window* window)
-{
-    delete this->ball;
-    this->lauchSpeed = 0.0f;
-    this->ball = createBall(window, this->fromTop);
-}
-
 
 void Player::playerEvent(const std::optional<sf::Event>* event, sf::Window* window)
 {
@@ -77,11 +70,6 @@ void Player::playerEvent(const std::optional<sf::Event>* event, sf::Window* wind
     {
         this->ball->resetXMove();
 
-    }
-
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::R))
-    {
-        this->resetBall(window);
     }
 
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space))

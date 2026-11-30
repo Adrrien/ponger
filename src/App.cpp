@@ -53,7 +53,6 @@ void App::run()
                 this->players[this->currentPlayer]->playerEvent(&event, &this->window);
         }
 
-        // Read every frame: the R key recreates the ball.
         Ball* ball = this->players[this->currentPlayer]->getBall();
         if (!this->gameOver)
         {
