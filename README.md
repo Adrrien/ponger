@@ -111,6 +111,18 @@ Packet loss: the server always compresses against the last snapshot the client
 (`desyncs` stays 0). Results (bandwidth, encode/decode time, quantization error)
 are printed and written to `benchmark.csv`. Code: `src/compression/`.
 
+Graphs for the report (needs `pip3 install matplotlib`):
+
+```bash
+python3 scripts/plot_benchmark.py build/ponger-build/benchmark.csv graphs
+```
+
+Excel table (needs `pip3 install openpyxl`):
+
+```bash
+python3 scripts/export_excel.py build/ponger-build/benchmark.csv graphs/resultats.xlsx
+```
+
 ## Scoreboard
 
 `Scoreboard` (`includes/Scoreboard.hpp`) keeps the score of both teams and draws
