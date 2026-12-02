@@ -108,7 +108,15 @@ simulated packet loss. Each method adds one technique to the previous one:
 
 Packet loss: the server always compresses against the last snapshot the client
 **acknowledged**, so a lost packet (or ack) never breaks the client state
-(`desyncs` stays 0). Results (bandwidth, encode/decode time, quantization error)
+(`desyncs` stays 0).
+
+Problem sizes: small / medium / large = 10 / 100 / 1000 entities; a summary at
+the end gives the best method per size (bandwidth, speed, robustness).
+
+Altered data: 2 % of the packets get one flipped bit, without then with a CRC32
+checksum (a corrupted packet is dropped like a lost one). The client also ignores
+impossible values (outside the world). Every send, the state shown by each client
+is compared with the real server state (`state_error_px`, `wrong_states_pct`). Results (bandwidth, encode/decode time, quantization error)
 are printed and written to `benchmark.csv`. Code: `src/compression/`.
 
 Graphs for the report (needs `pip3 install matplotlib`):
@@ -117,10 +125,11 @@ Graphs for the report (needs `pip3 install matplotlib`):
 python3 scripts/plot_benchmark.py build/ponger-build/benchmark.csv graphs
 ```
 
-Excel table (needs `pip3 install openpyxl`):
+Excel table and slides (needs `pip3 install openpyxl python-pptx`):
 
 ```bash
 python3 scripts/export_excel.py build/ponger-build/benchmark.csv graphs/resultats.xlsx
+python3 scripts/make_slides.py graphs graphs/presentation.pptx
 ```
 
 ## Scoreboard

@@ -13,54 +13,65 @@ output = sys.argv[2] if len(sys.argv) > 2 else "resultats.xlsx"
 
 NAMES = {"naive": "Naïf", "quantized+bitpacking": "Quantification + bit packing",
          "+delta": "+ Delta", "+huffman": "+ Huffman", "+filter": "+ Filtrage"}
-HEADERS = ["Méthode", "Entités", "Fréquence (Hz)", "Perte (%)", "kbit/s par client",
-           "Gain vs naïf (%)", "Compression (µs)", "Décompression (µs)",
-           "Erreur moyenne (px)", "Erreur max (px)", "Désynchronisations"]
+HEADERS = ["Taille", "Méthode", "Entités", "Fréquence (Hz)", "Perte (%)", "Paquets altérés (%)",
+           "Checksum", "kbit/s par client", "Gain vs naïf (%)", "Compression (µs)",
+           "Décompression (µs)", "Erreur quantif. moy. (px)", "Erreur quantif. max (px)",
+           "Écart client/serveur (px)", "États faux (%)", "Paquets rejetés", "Désynchronisations"]
 
 with open(source) as file:
     rows = list(csv.DictReader(file))
 
+
+def scenario(r):
+    return (r["entities"], r["hz"], r["loss"], r["corruption"], r["checksum"])
+
+
 # Bandwidth of the naive method for each scenario, to compute the gain.
-naive = {(r["entities"], r["hz"], r["loss"]): float(r["kbps_per_client"])
-         for r in rows if r["method"] == "naive"}
-
-
-def style_header(sheet):
-    for cell in sheet[1]:
-        cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="4C72B0")
-    for column in sheet.columns:
-        sheet.column_dimensions[column[0].column_letter].width = max(14, len(str(column[0].value)) + 2)
-    sheet.column_dimensions["A"].width = 30
-    sheet.freeze_panes = "A2"
+naive = {scenario(r): float(r["kbps_per_client"]) for r in rows if r["method"] == "naive"}
 
 
 def line(r):
     kbps = float(r["kbps_per_client"])
-    reference = naive[(r["entities"], r["hz"], r["loss"])]
-    return [NAMES[r["method"]], int(r["entities"]), int(r["hz"]), round(float(r["loss"]) * 100),
-            round(kbps, 1), round((1 - kbps / reference) * 100, 1),
+    return [r["size"], NAMES[r["method"]], int(r["entities"]), int(r["hz"]),
+            round(float(r["loss"]) * 100), round(float(r["corruption"]) * 100),
+            "oui" if r["checksum"] == "1" else "non",
+            round(kbps, 1), round((1 - kbps / naive[scenario(r)]) * 100, 1),
             round(float(r["encode_us"]), 1), round(float(r["decode_us"]), 1),
-            round(float(r["mean_error_px"]), 4), round(float(r["max_error_px"]), 4), int(r["desyncs"])]
+            round(float(r["quant_error_px"]), 4), round(float(r["quant_error_max_px"]), 4),
+            round(float(r["state_error_px"]), 2), round(float(r["wrong_states_pct"]), 2),
+            int(r["rejected"]), int(r["desyncs"])]
+
+
+def sheet(workbook, title, keep, note=None):
+    ws = workbook.create_sheet(title)
+    ws.append(HEADERS)
+    for r in rows:
+        if keep(r):
+            ws.append(line(r))
+    if note:
+        ws.append([])
+        ws.append([note])
+    for cell in ws[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="4C72B0")
+    for column in ws.columns:
+        ws.column_dimensions[column[0].column_letter].width = max(12, len(str(column[0].value)) + 2)
+    ws.column_dimensions["B"].width = 30
+    ws.freeze_panes = "C2"
+
+
+def reference(r):
+    return r["hz"] == "30" and float(r["loss"]) == 0.05
 
 
 workbook = Workbook()
-
-summary = workbook.active
-summary.title = "Résumé"
-summary.append(HEADERS)
-for r in rows:
-    if r["entities"] == "100" and r["hz"] == "30" and float(r["loss"]) == 0.05:
-        summary.append(line(r))
-summary.append([])
-summary.append(["Scénario de référence : 100 entités, 30 Hz, 5 % de perte, 4 clients, 10 s simulées."])
-style_header(summary)
-
-everything = workbook.create_sheet("Tous les tests")
-everything.append(HEADERS)
-for r in rows:
-    everything.append(line(r))
-style_header(everything)
-
+workbook.remove(workbook.active)
+sheet(workbook, "Petit-Moyen-Grand", lambda r: reference(r) and float(r["corruption"]) == 0,
+      "Petit = 10 entités, moyen = 100, grand = 1000. 30 Hz, 5 % de perte, 4 clients, 10 s simulées.")
+sheet(workbook, "Données altérées", lambda r: float(r["corruption"]) > 0,
+      "2 % des paquets reçus ont 1 bit inversé. Sans checksum : le client ne voit pas l'erreur. "
+      "Avec checksum (CRC32) : le paquet est rejeté comme un paquet perdu.")
+sheet(workbook, "Fréquence et perte", lambda r: r["entities"] == "100" and float(r["corruption"]) == 0)
+sheet(workbook, "Tous les tests", lambda r: True)
 workbook.save(output)
 print("->", output)

@@ -18,14 +18,14 @@ with open(source) as file:
     rows = list(csv.DictReader(file))
 for row in rows:
     for key in row:
-        if key != "method":
+        if key not in ("method", "size"):
             row[key] = float(row[key])
 
 METHODS = ["naive", "quantized+bitpacking", "+delta", "+huffman", "+filter"]
 LABELS = ["Naïf", "Quantif. +\nbit packing", "+ Delta", "+ Huffman", "+ Filtrage"]
 COLORS = ["#999999", "#4c72b0", "#55a868", "#c44e52", "#8172b2"]
 # Reference scenario: only one parameter changes in each graph.
-REF = {"entities": 100, "hz": 30, "loss": 0.05}
+REF = {"entities": 100, "hz": 30, "loss": 0.05, "corruption": 0}
 
 
 def select(method, **fixed):
@@ -72,10 +72,10 @@ def line_graph(param, fixed, xlabel, title, name, log=False):
     save(name)
 
 
-line_graph("entities", {"hz": 30, "loss": 0.05}, "Nombre d'entités",
+line_graph("entities", {"hz": 30, "loss": 0.05, "corruption": 0}, "Nombre d'entités",
            "Bande passante selon le nombre d'entités (30 Hz, 5 % de perte)",
            "2_nombre_entites.png", log=True)
-line_graph("hz", {"entities": 100, "loss": 0.05}, "Fréquence d'envoi (Hz)",
+line_graph("hz", {"entities": 100, "loss": 0.05, "corruption": 0}, "Fréquence d'envoi (Hz)",
            "Bande passante selon la fréquence (100 entités, 5 % de perte)",
            "3_frequence.png")
 
@@ -95,10 +95,10 @@ save("4_temps.png")
 # 5. Packet loss: bandwidth and desyncs.
 plt.figure(figsize=(8, 5))
 for method, label, color in zip(METHODS, LABELS, COLORS):
-    points = sorted(select(method, entities=100, hz=30), key=lambda r: r["loss"])
+    points = sorted(select(method, entities=100, hz=30, corruption=0), key=lambda r: r["loss"])
     plt.plot([p["loss"] * 100 for p in points], [p["kbps_per_client"] for p in points],
              marker="o", color=color, label=label.replace("\n", " "))
-desyncs = sum(r["desyncs"] for r in rows)
+desyncs = sum(r["desyncs"] for r in rows if r["corruption"] == 0)
 plt.xlabel("Paquets perdus (%)")
 plt.ylabel("kbit/s par client")
 plt.title(f"Perte de paquets (100 entités, 30 Hz) — désynchronisations : {desyncs:.0f}")
@@ -107,8 +107,8 @@ plt.legend()
 save("5_perte_paquets.png")
 
 # 6. Error introduced by quantization.
-mean_error = [reference(m)["mean_error_px"] for m in METHODS]
-max_error = [reference(m)["max_error_px"] for m in METHODS]
+mean_error = [reference(m)["quant_error_px"] for m in METHODS]
+max_error = [reference(m)["quant_error_max_px"] for m in METHODS]
 plt.figure(figsize=(8, 5))
 plt.bar([i - 0.2 for i in x], mean_error, width=0.4, label="Erreur moyenne", color="#55a868")
 plt.bar([i + 0.2 for i in x], max_error, width=0.4, label="Erreur max", color="#c44e52")
@@ -117,3 +117,30 @@ plt.ylabel("Erreur de position (pixels)")
 plt.title("Erreur due à la quantification (100 entités, 30 Hz)")
 plt.legend()
 save("6_erreur_quantification.png")
+
+# 7. Small / medium / large problem: bandwidth of each method.
+SIZES = [(10, "Petit (10)"), (100, "Moyen (100)"), (1000, "Grand (1000)")]
+plt.figure(figsize=(9, 5))
+for k, (method, label, color) in enumerate(zip(METHODS, LABELS, COLORS)):
+    values = [select(method, entities=n, hz=30, loss=0.05, corruption=0)[0]["kbps_per_client"] for n, _ in SIZES]
+    plt.bar([i + (k - 2) * 0.16 for i in range(len(SIZES))], values, width=0.16,
+            color=color, label=label.replace("\n", " "))
+plt.xticks(range(len(SIZES)), [name for _, name in SIZES])
+plt.yscale("log")
+plt.ylabel("kbit/s par client (échelle log)")
+plt.title("Taille du problème : petit / moyen / grand (30 Hz, 5 % de perte)")
+plt.legend()
+save("7_taille_probleme.png")
+
+# 8. Altered data (2 % of the packets have one flipped bit): share of wrong states.
+plt.figure(figsize=(8, 5))
+for k, (checksum, label, color) in enumerate([(0, "Sans checksum", "#c44e52"), (1, "Avec checksum (CRC32)", "#55a868")]):
+    values = [select(m, entities=100, hz=30, corruption=0.02, checksum=checksum)[0]["wrong_states_pct"]
+              for m in METHODS]
+    bars = plt.bar([i + (k - 0.5) * 0.4 for i in x], values, width=0.4, color=color, label=label)
+    plt.bar_label(bars, labels=[f"{v:.2f}" for v in values], fontsize=8)
+plt.xticks(list(x), LABELS)
+plt.ylabel("États faux chez le client (%)")
+plt.title("Données altérées : 2 % des paquets avec 1 bit inversé (100 entités)")
+plt.legend()
+save("8_donnees_alterees.png")
