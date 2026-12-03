@@ -59,7 +59,7 @@ Le même benchmark a été lancé pour trois tailles : petit (S = 10 entités), 
 | M (100) | 385,0 | 108,7 | 43,6 | 15,8 | 43,2 |
 | L (1000) | 3841,0 | 1080,7 | 424,9 | 140,9 | 415,9 |
 
-Débit par client en kbit/s. Temps d'encodage à L : naïf 1,1 µs, quantification 128 µs, delta 40 µs, filtrage 56 µs, Huffman 140 µs.
+Débit par client en kbit/s. Les temps de calcul sont dans le graphique `graphs/4_temps.png`.
 
 Ce qui en ressort :
 - **Petit problème** : le naïf consomme peu (39 kbit/s pour quatre clients). Le gain des techniques (environ 36 kbit/s) ne justifie pas leur complexité.
@@ -68,36 +68,38 @@ Ce qui en ressort :
 
 ## 6. Altération des données
 
-Le benchmark simule maintenant une altération : pour 5 % des paquets reçus, un bit est inversé au hasard. Deux configurations sont comparées : sans contrôle d'intégrité, et avec un CRC-32 ajouté à chaque paquet. Si le CRC ne correspond pas, le client rejette le paquet et ne l'acquitte pas. Le serveur garde alors l'ancienne référence, comme pour une perte. Les valeurs ci-dessous sont pour 100 entités, 30 Hz et 5 % de perte.
+Le benchmark altère 2 % des paquets reçus : un bit est inversé au hasard. Chaque méthode est testée sans CRC, puis avec un CRC-32 ajouté à chaque paquet. Un paquet dont le CRC ne correspond pas est rejeté et n'est pas acquitté, comme une perte.
 
-**Sans CRC :**
+Le client applique aussi un **débruitage** : il n'affiche une position que si elle est plausible (dans le monde, angle entre 0 et 360). Une valeur absurde est ignorée et la position précédente est conservée. Un état est compté comme faux si le client l'affiche à plus de 20 px de la position réelle.
 
-| Méthode | Erreur moyenne (px) | Erreur max (px) | Paquets désynchronisés |
-|---|---|---|---|
-| Naïf | environ 10^17 | environ 6 × 10^21 | 0 |
-| Quantification | 0,06 | 640 | 58 |
-| + Delta | 2,06 | 1146 | 1014 |
-| + Huffman | 76,5 | 1421 | 857 |
-| + Filtrage | 1,65 | 1365 | 687 |
+Résultats pour 100 entités, 30 Hz et 5 % de perte :
 
-**Avec CRC :** aucune désynchronisation, l'erreur est la même que sans altération, et environ 57 paquets sont rejetés (5 % des paquets reçus). Le coût est d'environ 1 kbit/s de plus (4 octets par paquet).
+| Méthode | Sans CRC : états faux (%) | Sans CRC : désynchronisations | Avec CRC : états faux (%) | Avec CRC : paquets rejetés |
+|---|---|---|---|---|
+| Naïf | 0,00 | 0 | 0,00 | 30 |
+| Quantification | 0,01 | 30 | 0,00 | 30 |
+| + Delta | 0,13 | 877 | 0,00 | 30 |
+| + Huffman | 12,00 | 1043 | 0,00 | 30 |
+| + Filtrage | 11,14 | 1021 | 0,02 | 30 |
+
+Le coût du CRC est d'environ 1 kbit/s de plus (4 octets par paquet).
 
 Ce qui se passe, méthode par méthode :
-- **Naïf** : chaque paquet est indépendant, donc une altération ne touche qu'un seul snapshot. Mais un bit inversé dans l'exposant d'un float donne une valeur énorme, toujours finie, que le client accepte. Le naïf est donc mauvais sans contrôle. Il ne reste protégé que partiellement par ses vérifications de taille et d'identifiant.
-- **Quantification** : chaque paquet contient l'état complet, donc l'erreur disparaît au paquet suivant. Une altération sur un bit de poids fort peut quand même déplacer une balle de 640 px pendant une image.
-- **Delta** : un état faux est gardé comme référence. Le serveur n'envoie que les changements, donc l'erreur reste jusqu'à ce que l'entité bouge. C'est pour cela que le delta a le plus de désynchronisations sans CRC.
-- **Huffman** : le code à longueur variable fait que l'erreur décale toute la suite du paquet.
+- **Naïf** : chaque paquet est indépendant, donc une altération ne touche qu'un seul snapshot. Un bit inversé dans l'exposant d'un float peut donner une valeur énorme, que le débruitage écarte. Une altération qui reste dans le monde n'est pas détectée et fausse la position jusqu'au paquet suivant.
+- **Quantification** : chaque paquet contient l'état complet, donc l'erreur disparaît au paquet suivant.
+- **Delta** : une valeur fausse devient la référence du paquet suivant. Le serveur n'envoie que les changements, donc l'erreur reste jusqu'à ce que l'entité bouge. C'est pour cela que le delta a le plus de désynchronisations sans CRC.
+- **Huffman** : le code à longueur variable fait que l'erreur décale toute la suite du paquet. Le débit est bon, mais un seul bit altéré fausse 12 % des états.
 - **Filtrage** : même problème que le delta, car il repose aussi sur une référence.
 
-Conclusion : le contrôle d'intégrité est indispensable dès que des données peuvent être altérées. Avec le CRC, les cinq méthodes ont zéro désynchronisation et gardent leur erreur de quantification. Le CRC ne corrige pas le bit altéré : il le détecte et le paquet est traité comme perdu. Une vraie correction demanderait un code correcteur d'erreurs, non implémenté ici.
+Conclusion : le débruitage protège le naïf, mais pas les méthodes qui dépendent d'une référence. Avec le CRC, toutes les méthodes passent à moins de 0,02 % d'états faux et à zéro désynchronisation. Le CRC ne corrige pas le bit altéré : il détecte le paquet, qui est alors traité comme perdu. Une vraie correction demanderait un code correcteur d'erreurs, non implémenté ici.
 
-Le CRC coûte aussi du temps de calcul : pour 1000 entités, le naïf passe de 1 µs à 123 µs par snapshot. Le calcul est bit à bit, une table le rendrait beaucoup plus rapide.
+Le CRC coûte aussi du temps de calcul : pour 1000 entités, le naïf passe d'environ 2 µs à 146 µs par snapshot. Le calcul est bit à bit, une table le rendrait beaucoup plus rapide.
 
 ## 7. Recommandations
 
-- **Petit problème** : naïf avec CRC. C'est le plus simple à expliquer et à déboguer, et le surcoût de bande passante reste faible.
+- **Petit problème** : naïf avec débruitage. C'est le plus simple à expliquer et à déboguer, et il reste correct sous altération dans ces tests. Ajouter le CRC coûte peu et protège si on passe en UDP.
 - **Problème moyen** : quantification, delta et CRC. C'est le meilleur compromis entre débit, complexité et robustesse.
-- **Grand problème** : quantification, delta, filtrage et CRC, sans Huffman.
+- **Grand problème** : quantification, delta, filtrage et CRC, sans Huffman. Le naïf est trop coûteux, et Huffman n'apporte presque rien.
 
 ## 8. Limites
 
